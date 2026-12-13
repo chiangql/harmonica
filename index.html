@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="口琴日课">
-<title>口琴日课 · SP20 C调</title>
+<title>口琴日课 · Hohner Special 20 C调</title>
 <style>
 :root{--bg:#16130f;--card:#221d17;--line:#3a3128;--fg:#f1e9dd;--dim:#a89a88;--acc:#e8a33d;--blow:#5fb3d9;--draw:#e0705a;--ok:#6cc070}
 *{box-sizing:border-box}
@@ -104,7 +104,7 @@ main{padding-bottom:140px}
 </style>
 </head>
 <body>
-<header><h1>🎵 口琴日课</h1><span class="sub">Suzuki SP20 · C调 10孔布鲁斯口琴 · 12 周系统课</span></header>
+<header><h1>🎵 口琴日课</h1><span class="sub">Hohner Special 20 · C调 10孔布鲁斯口琴 · 12 周系统课</span></header>
 <nav id="nav">
   <button data-t="today" class="on">今日</button>
   <button data-t="log">打卡</button>
@@ -213,6 +213,7 @@ main{padding-bottom:140px}
       <div id="tnCents" class="small dim">偏差 0 音分</div>
       <div style="margin-top:10px"><button class="btn" id="tnBtn">🎤 开启麦克风</button></div>
       <p class="small dim">练压音时很有用：看着指针把音压到目标位置并稳住。</p>
+      <div class="small dim">基准音 A = <select id="refA"><option value="442">442 Hz（Hohner）</option><option value="440">440 Hz（标准）</option><option value="443">443 Hz</option></select></div>
     </div>
     <div class="card" style="text-align:center">
       <h2>节拍器</h2>
@@ -230,9 +231,11 @@ main{padding-bottom:140px}
 <!-- 指南 -->
 <section id="guide">
   <div class="card">
-    <h2>先认识你的 SP20</h2>
+    <h2>先认识你的 Special 20</h2>
     <ul class="tips">
-      <li>铃木 SP20 是标准 <b>10 孔布鲁斯口琴（Richter 排列）</b>，C 调。孔号刻在琴的上盖板，左边 1 孔是低音。</li>
+      <li>Hohner Special 20（型号 560）是标准 <b>10 孔布鲁斯口琴（Richter 排列）</b>，C 调。孔号刻在琴的上盖板，左边 1 孔是低音。</li>
+      <li>Hohner 的琴按 <b>A=442Hz</b> 调音（比常见的 440 略高一点）。本软件的示范音和调音器默认已按 442 设置，可在「工具 → 调音器」里改。</li>
+      <li>Special 20 的塑料琴格密封好、压音容易出来，是公认很适合练压音的入门琴。</li>
       <li>一共只有 19 个自然音（吹 10 + 吸 10，其中 2 吸和 3 吹都是 G），中间缺的音要靠<b>压音</b>得到——这是布鲁斯口琴的灵魂。</li>
       <li><b>4–7 孔</b>就是一个完整的 C 大调音阶：4 −4 5 −5 6 −6 −7 7 = do re mi fa sol la si do'。<b>注意第 7 孔吹吸顺序反过来了</b>（−7 是 si，7 是 do'）。</li>
     </ul>
@@ -258,13 +261,13 @@ main{padding-bottom:140px}
     </ul>
   </div>
   <div class="card">
-    <h2>SP20 保养</h2>
+    <h2>Special 20 保养</h2>
     <ul class="tips">
       <li>吹之前不要吃东西（或先漱口），食物残渣会卡住簧片。</li>
       <li>吹完后孔朝下，轻轻在手心拍几下把水汽拍出来，放在通风处晾干再收进盒子。</li>
       <li>新琴前一两周用中等力度吹，压音练习每次不要太久，簧片「磨合」后更耐用。</li>
-      <li>SP20 是塑料琴格，可以用清水冲洗外部，但不要用热水，不要泡太久。</li>
-      <li>某个孔突然不响或跑音，多半是簧片卡了异物或疲劳，SP20 的盖板可拆，备件和簧片都买得到。</li>
+      <li>Special 20 是塑料琴格，不怕受潮膨胀；需要清洁时可以用温水短暂冲一下，甩干晾干。不要用热水，不要长时间浸泡。</li>
+      <li>某个孔突然不响或跑音，多半是簧片卡了异物或疲劳。Special 20 的盖板用螺丝固定、可以拆开清理，Hohner 也单独卖替换簧片板，不用整支换。</li>
     </ul>
   </div>
   <div class="card">
@@ -349,7 +352,7 @@ const WEEKS = [
   '高音吹压：8\'、9\'、10\'、10\'\'——嘴唇收紧，舌头向上前方，很小的气',
   '三把位（D 多利亚）：以 −4 为主音，音阶 −4 −5 6 −6 −7 −8 8 −9',
   '用三把位吹一段小调旋律（如「渔光曲」式的抒情句）',
-  '了解「超吹 overblow」（SP20 未调校，先了解概念即可）',
+  '了解「超吹 overblow」（Special 20 气密性好、可以尝试，但出厂没有专门调校，先了解概念即可）',
   '复习一首一把位曲子 + 一首布鲁斯']},
  {t:'综合与复盘', g:'录一首完整作品，制定下一阶段目标', k:[
   '选一首最喜欢的曲子，完整、带表情（颤音、强弱）地录下来',
@@ -506,7 +509,7 @@ $('#weeks').onclick=e=>{const el=e.target.closest('.week');if(!el)return;const w
 
 // ============== 音频 ==============
 let AC=null;const ac=()=>{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC};
-const mfreq=m=>440*Math.pow(2,(m-69)/12);
+const mfreq=m=>(S.refA||442)*Math.pow(2,(m-69)/12);
 function playNote(m,dur=.6,when=0){
   const c=ac(),t=c.currentTime+when,o=c.createOscillator(),o2=c.createOscillator(),f=c.createBiquadFilter(),g=c.createGain();
   o.type='sawtooth';o2.type='square';o.frequency.value=mfreq(m);o2.frequency.value=mfreq(m)*1.003;
@@ -592,7 +595,7 @@ function detectPitch(buf,sr){
   const a=d[T-1],b=d[T],c=d[T+1],den=a+c-2*b,p=den?T+(a-c)/(2*den):T;
   const f=sr/p;return (f>180&&f<2500)?f:-1;
 }
-const f2midi=f=>69+12*Math.log2(f/440);
+const f2midi=f=>69+12*Math.log2(f/(S.refA||442));
 // 底部的收音状态条（跟练时显示：目标音、听到的音、音量）
 function micBar(html,withSkip){const b=$('#micBar');if(html===null){b.classList.remove('on');return}$('#micBody').innerHTML=html;$('#micSkip').style.display=withSkip?'':'none';b.classList.add('on')}
 $('#micSkip').onclick=()=>{if(follow)follow.skip()};
@@ -684,6 +687,7 @@ $('#songList').onclick=async e=>{
 // ============== 启动 ==============
 function renderAll(){renderToday();renderLog();renderPlan();renderSongs();}
 renderHarp();drawBeats();renderAll();
+$('#refA').value=S.refA||442;$('#refA').onchange=e=>{S.refA=+e.target.value;save()};
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 // 跨过午夜时刷新
 let lastDay=TODAY();setInterval(()=>{if(TODAY()!==lastDay){if(tRun){logOf(lastDay).secs+=(Date.now()-tRun)/1000;tRun=Date.now()}lastDay=TODAY();renderAll()}},60000);
