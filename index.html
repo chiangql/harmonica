@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16130f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="口琴日课">
+<title>口琴日课 · SP20 C调</title>
+<style>
+:root{--bg:#16130f;--card:#221d17;--line:#3a3128;--fg:#f1e9dd;--dim:#a89a88;--acc:#e8a33d;--blow:#5fb3d9;--draw:#e0705a;--ok:#6cc070}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+header{padding:16px 20px 4px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:22px}
+.sub{color:var(--dim);font-size:13px}
+nav{display:flex;gap:6px;padding:8px 16px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{background:none;border:1px solid var(--line);color:var(--fg);padding:6px 14px;border-radius:18px;cursor:pointer;white-space:nowrap;font-size:14px}
+nav button.on{background:var(--acc);color:#1a1208;border-color:var(--acc);font-weight:600}
+main{max-width:960px;margin:0 auto;padding:16px}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 8px;font-size:17px}.card h3{margin:12px 0 6px;font-size:15px;color:var(--acc)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:700px){.grid2{grid-template-columns:1fr}}
+.btn{background:var(--acc);color:#1a1208;border:0;padding:8px 16px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px}
+.btn.ghost{background:none;color:var(--fg);border:1px solid var(--line);font-weight:400}
+.btn.big{font-size:17px;padding:12px 26px}
+.btn:disabled{opacity:.5;cursor:default}
+.dim{color:var(--dim)}.small{font-size:13px}
+input,textarea,select{background:#15110d;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit}
+textarea{width:100%;min-height:60px}
+.tasks label{display:flex;gap:10px;padding:7px 4px;border-bottom:1px dashed var(--line);cursor:pointer}
+.tasks label:last-child{border:0}
+.tasks input{margin-top:5px;accent-color:var(--acc)}
+.tasks .done span{color:var(--dim);text-decoration:line-through}
+.timer{font:600 40px/1 ui-monospace,Consolas,monospace;letter-spacing:2px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{background:#1b1712;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+.stat b{display:block;font-size:24px;color:var(--acc)}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,14px);gap:3px;overflow-x:auto;padding-bottom:4px}
+.heat i{width:14px;height:14px;border-radius:3px;background:#2a241d;display:block}
+.heat i.l1{background:#5a4320}.heat i.l2{background:#8f6526}.heat i.l3{background:#c78a2e}.heat i.l4{background:#f0b14a}
+.heat i.today{outline:1px solid var(--fg)}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#33291e;color:var(--acc)}
+.badge.ok{background:#20361f;color:var(--ok)}
+.week{border-left:3px solid var(--line);padding:6px 12px;margin:8px 0;cursor:pointer}
+.week.cur{border-color:var(--acc);background:#2a2219;border-radius:0 8px 8px 0}
+.week.past{opacity:.7}
+.week ul{margin:4px 0 6px;padding-left:20px}
+.harp{border-collapse:separate;border-spacing:4px;margin:auto}
+.harp td{text-align:center;min-width:52px;height:40px;border-radius:8px;font-size:13px}
+.harp td.k{background:none;color:var(--dim);font-size:12px;min-width:44px;text-align:right}
+.harp td.n{background:#2d261e;font-weight:700;font-size:16px}
+.harp td.b,.harp td.d,.harp td.bb,.harp td.db{cursor:pointer;user-select:none;line-height:1.15}
+.harp td.b{background:#1d3442;color:#cfeaf6}.harp td.d{background:#432520;color:#f6d6ce}
+.harp td.bb{background:#16262f;color:#8fc4dc}.harp td.db{background:#2f1b17;color:#e6a596}
+.harp td small{display:block;opacity:.7;font-size:11px}
+.harp td.hit{outline:2px solid var(--acc)}
+.harpwrap{overflow-x:auto}
+.tab{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:8px 0}
+.tab span{display:inline-block;min-width:34px;padding:4px 6px;text-align:center;border-radius:6px;font:600 15px ui-monospace,Consolas,monospace}
+.tab span.b{background:#1d3442;color:#cfeaf6}.tab span.d{background:#432520;color:#f6d6ce}
+.tab span.bar{min-width:0;padding:0 2px;color:var(--dim);background:none}
+.tab span.cur{outline:3px solid var(--acc);transform:scale(1.12)}
+.tab span.ok{opacity:.4}
+.song{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.song:first-of-type{border:0;margin:0;padding:0}
+.tuner{text-align:center}
+.tuner .note{font:700 64px/1 ui-monospace,Consolas,monospace}
+.meter{height:10px;background:#2a241d;border-radius:5px;position:relative;margin:10px auto;max-width:400px}
+.meter i{position:absolute;top:-4px;width:4px;height:18px;background:var(--acc);left:50%;transition:left .08s}
+.meter:after{content:"";position:absolute;left:50%;top:-6px;width:1px;height:22px;background:var(--fg)}
+.beat{display:inline-block;width:22px;height:22px;border-radius:50%;background:#2a241d;margin:0 4px}
+.beat.on{background:var(--acc)}.beat.on.acc{background:var(--draw)}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--acc);color:#1a1208;padding:10px 20px;border-radius:20px;font-weight:600;opacity:0;transition:.3s;pointer-events:none}
+.toast.on{opacity:1}
+ul.tips{padding-left:20px;margin:4px 0}
+body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);-webkit-tap-highlight-color:transparent}
+@media(max-width:600px){
+ header{padding:12px 14px 2px}header h1{font-size:19px}.sub{font-size:12px}
+ nav{padding:8px 10px}nav button{padding:6px 11px}
+ main{padding:10px}.card{padding:13px}
+ .harp{border-spacing:2px}.harp td{min-width:38px;height:38px;font-size:12px}.harp td.k{min-width:34px;font-size:10px}
+ .harp td small{font-size:9px}
+ .tab span{min-width:30px;font-size:14px}
+ .song .row .btn{padding:6px 10px;font-size:13px}
+ .tuner .note{font-size:54px}
+}ul.tips li{margin:3px 0}
+</style>
+</head>
+<body>
+<header><h1>🎵 口琴日课</h1><span class="sub">Suzuki SP20 · C调 10孔布鲁斯口琴 · 12 周系统课</span></header>
+<nav id="nav">
+  <button data-t="today" class="on">今日</button>
+  <button data-t="log">打卡</button>
+  <button data-t="plan">课程</button>
+  <button data-t="songs">曲谱</button>
+  <button data-t="tools">工具</button>
+  <button data-t="guide">指南</button>
+</nav>
+<main>
+
+<!-- 今日 -->
+<section id="today" class="on">
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><h2 id="tdTitle"></h2><div class="dim small" id="tdGoal"></div></div>
+      <span id="tdBadge" class="badge"></span>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2>今日任务</h2>
+      <div class="tasks" id="tdTasks"></div>
+    </div>
+    <div class="card">
+      <h2>练习计时</h2>
+      <div class="timer" id="tmr">00:00</div>
+      <div class="dim small" id="tmrGoal"></div>
+      <div class="row" style="margin:10px 0">
+        <button class="btn" id="tmrBtn">开始</button>
+        <button class="btn ghost" id="tmrReset">清零</button>
+      </div>
+      <h3>今日笔记</h3>
+      <textarea id="tdNote" placeholder="今天的感受、卡住的地方、哪个音不干净……"></textarea>
+      <div class="row" style="margin-top:10px">
+        <span class="small dim">时长(分钟)</span><input id="tdMin" type="number" min="0" style="width:80px">
+        <span class="small dim">状态</span>
+        <select id="tdMood"><option value="">—</option><option>😄 顺利</option><option>🙂 一般</option><option>😣 卡住了</option></select>
+      </div>
+      <div style="margin-top:14px"><button class="btn big" id="checkin">✅ 今日打卡</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- 打卡 -->
+<section id="log">
+  <div class="card">
+    <div class="stats">
+      <div class="stat"><b id="stStreak">0</b>连续打卡(天)</div>
+      <div class="stat"><b id="stBest">0</b>最长连续</div>
+      <div class="stat"><b id="stDays">0</b>累计打卡</div>
+      <div class="stat"><b id="stMin">0</b>累计分钟</div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>打卡热力图 <span class="dim small">（近 26 周，颜色越深练得越久）</span></h2>
+    <div class="heat" id="heat"></div>
+  </div>
+  <div class="card">
+    <h2>练习日记</h2>
+    <div id="diary"></div>
+  </div>
+  <div class="card">
+    <h2>数据</h2>
+    <p class="dim small">数据保存在本浏览器里（换浏览器或清缓存会丢失），建议偶尔导出备份。</p>
+    <div class="row">
+      <button class="btn ghost" id="exp">导出备份</button>
+      <label class="btn ghost">导入备份<input type="file" id="imp" accept=".json" hidden></label>
+      <span class="small dim">每日目标</span><input id="goalIn" type="number" min="5" style="width:70px"><span class="small dim">分钟</span>
+    </div>
+  </div>
+</section>
+
+<!-- 课程 -->
+<section id="plan">
+  <div class="card">
+    <h2>12 周学习路线</h2>
+    <p class="dim small">每周练 5–7 天，每天 20–30 分钟。点击任一周可把它设为「当前周」（会自动调整课程起始日）。进度跟不上就重复一周，压音阶段尤其不要急。</p>
+    <div id="weeks"></div>
+  </div>
+</section>
+
+<!-- 曲谱 -->
+<section id="songs">
+  <div class="card">
+    <h2>曲谱 & 练习</h2>
+    <p class="dim small"><b style="color:var(--blow)">蓝色 = 吹</b>（数字），<b style="color:var(--draw)">红色 = 吸</b>（负号），<code>'</code> = 压低一个半音。点「▶ 示范」听旋律；点「🎤 跟练」后对着麦克风吹，吹对了会自动跳到下一个音。</p>
+    <div class="row"><span class="small dim">示范速度</span><input type="range" id="songSpeed" min="50" max="150" value="100"><span id="songSpeedV" class="small">100%</span></div>
+    <div id="followInfo" class="small" style="margin-top:6px;color:var(--acc)"></div>
+  </div>
+  <div class="card" id="songList"></div>
+</section>
+
+<!-- 工具 -->
+<section id="tools">
+  <div class="card">
+    <h2>音孔图（C 调）</h2>
+    <p class="dim small">点击任何格子听标准音。吹音行上方、吸音行下方是压音。开启调音器后，你吹出的音会在图上高亮。</p>
+    <div class="harpwrap"><table class="harp" id="harp"></table></div>
+  </div>
+  <div class="grid2">
+    <div class="card tuner">
+      <h2>调音器 / 音准检测</h2>
+      <div class="note" id="tnNote">--</div>
+      <div id="tnHole" class="dim">—</div>
+      <div class="meter"><i id="tnNeedle"></i></div>
+      <div id="tnCents" class="small dim">偏差 0 音分</div>
+      <div style="margin-top:10px"><button class="btn" id="tnBtn">🎤 开启麦克风</button></div>
+      <p class="small dim">练压音时很有用：看着指针把音压到目标位置并稳住。</p>
+    </div>
+    <div class="card" style="text-align:center">
+      <h2>节拍器</h2>
+      <div class="timer" id="mBpmV">80</div><div class="dim small">BPM</div>
+      <input type="range" id="mBpm" min="40" max="200" value="80" style="width:90%;margin:10px 0">
+      <div class="row" style="justify-content:center">
+        <select id="mSig"><option value="4">4/4</option><option value="3">3/4</option><option value="2">2/4</option><option value="0">无重音</option></select>
+        <button class="btn" id="mBtn">开始</button>
+      </div>
+      <div id="mBeats" style="margin-top:14px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 指南 -->
+<section id="guide">
+  <div class="card">
+    <h2>先认识你的 SP20</h2>
+    <ul class="tips">
+      <li>铃木 SP20 是标准 <b>10 孔布鲁斯口琴（Richter 排列）</b>，C 调。孔号刻在琴的上盖板，左边 1 孔是低音。</li>
+      <li>一共只有 19 个自然音（吹 10 + 吸 10，其中 2 吸和 3 吹都是 G），中间缺的音要靠<b>压音</b>得到——这是布鲁斯口琴的灵魂。</li>
+      <li><b>4–7 孔</b>就是一个完整的 C 大调音阶：4 −4 5 −5 6 −6 −7 7 = do re mi fa sol la si do'。<b>注意第 7 孔吹吸顺序反过来了</b>（−7 是 si，7 是 do'）。</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>记谱说明</h2>
+    <ul class="tips">
+      <li><code>4</code> = 4 孔吹；<code>-4</code> = 4 孔吸。</li>
+      <li><code>-4'</code> = 4 孔吸压半音；<code>-3''</code> = 3 孔吸压全音；<code>-3'''</code> = 压一个半全音（3 个半音）。</li>
+      <li>曲谱中 <code>~</code> 表示多保持一拍，<code>|</code> 是小节线。</li>
+      <li>和简谱对照（一把位 C 调）：1=4、2=−4、3=5、4=−5、5=6、6=−6、7=−7、1̇=7。</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>新手最常见的 6 个问题</h2>
+    <ul class="tips">
+      <li><b>吹不出单音、总是好几个孔一起响</b>：嘴唇像用吸管喝水一样嘟起来，琴要含得<b>深一点</b>（含到上下唇的湿润部分），不要只贴着表面。</li>
+      <li><b>吸音发闷/不响</b>（尤其 1–3 孔）：不是力气不够，而是太用力。放松喉咙，像打哈欠一样张开口腔，用<b>很小的气</b>吸。</li>
+      <li><b>头晕</b>：用腹部呼吸而不是胸口；吹吸交替本身就能平衡气息，不要额外换气。</li>
+      <li><b>压音压不下去</b>：正常！大部分人要 2–6 周才找到感觉。练习时发「咿—呜」或「ki—oo」的口型，舌根向下后方移动，感觉气流变「冷」变「窄」。<b>不要靠加大力气</b>，否则会吹坏簧片。</li>
+      <li><b>节奏乱</b>：每首曲子都先配节拍器慢速（60 BPM）练，熟了再加速。</li>
+      <li><b>不知道自己吹得准不准</b>：用本软件「工具」里的调音器，或用手机录音回放——录音是进步最快的方法。</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>SP20 保养</h2>
+    <ul class="tips">
+      <li>吹之前不要吃东西（或先漱口），食物残渣会卡住簧片。</li>
+      <li>吹完后孔朝下，轻轻在手心拍几下把水汽拍出来，放在通风处晾干再收进盒子。</li>
+      <li>新琴前一两周用中等力度吹，压音练习每次不要太久，簧片「磨合」后更耐用。</li>
+      <li>SP20 是塑料琴格，可以用清水冲洗外部，但不要用热水，不要泡太久。</li>
+      <li>某个孔突然不响或跑音，多半是簧片卡了异物或疲劳，SP20 的盖板可拆，备件和簧片都买得到。</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>每日练习的标准结构（约 25 分钟）</h2>
+    <ol>
+      <li><b>热身 3 分钟</b>：腹式呼吸 + 4 孔长音吹吸。</li>
+      <li><b>技术练习 10 分钟</b>：本周的核心技巧（看「今日任务」）。</li>
+      <li><b>曲目 8 分钟</b>：先慢后快，配节拍器。</li>
+      <li><b>自由吹 / 录音 4 分钟</b>：吹你喜欢的旋律，或录一段回放。</li>
+    </ol>
+  </div>
+</section>
+
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+// ============== 数据 ==============
+const WEEKS = [
+ {t:'入门：握琴、呼吸与单音', g:'能稳定吹出 4、5、6 孔干净的单音（吹和吸）', k:[
+  '腹式呼吸 2 分钟：吸 4 拍、呼 4 拍，肩膀不动',
+  '握琴：左手拇指和食指夹住琴的两端，数字朝上；右手拢成杯状包在后面',
+  '嘟嘴法：对准 4 孔，吹长音 4 拍 × 10 次，再吸长音 × 10 次',
+  '4、5、6 孔依次吹吸，每个音保持 4 拍，听是否混进了相邻孔',
+  '去「工具 → 音孔图」点 4、−4、5，和自己吹的音对比']},
+ {t:'C 大调音阶（4–7 孔）', g:'能不看谱、匀速地上行+下行吹 C 大调音阶', k:[
+  '热身：4 孔长音吹吸 × 5',
+  '音阶上行 4 −4 5 −5 6 −6 −7 7，每音 2 拍，节拍器 60',
+  '音阶下行 7 −7 −6 6 −5 5 −4 4（注意第 7 孔吹吸反转）',
+  '跳音练习：4 5 6 7 / 4 6 7 6 4，练换孔时嘴唇平移而不是转头',
+  '曲目：《小星星》《两只老虎》']},
+ {t:'第一批完整曲目', g:'能配节拍器完整吹下 3 首中音区曲子', k:[
+  '热身：音阶上下行 × 3（节拍器 70）',
+  '曲目：《玛丽有只小羊羔》慢速 → 正常速度',
+  '曲目：《欢乐颂》，重点练 5 −5 6 和 −4 5 −5 5 的换孔',
+  '曲目：《生日快乐》（高音区，体会 7–9 孔的手感）',
+  '用手机录下一首完整曲子，回放找出不干净的音']},
+ {t:'全音域：低音区与高音区', g:'1–10 孔每个自然音都能吹响', k:[
+  '低音 1–3 孔吸音：放松喉咙、打哈欠口型、用很小的气，每音 4 拍',
+  '高音 8–10 孔吹音：嘴唇稍收紧、气流更细',
+  '全音域滑动：1→10 孔吹（和弦滑音），再 10→1 孔吸',
+  '曲目：《送别》（用到 −3 低音 si）',
+  '调音器检查：−1、−2、−3 是否能稳定在目标音']},
+ {t:'节奏与音色', g:'能吹出清晰的断奏，并为曲子加上和弦伴奏', k:[
+  '舌头发音：吹「tu tu tu」、吸「du du du」，4 孔八分音符，节拍器 80',
+  '双吐「tu-ku」练习：速度加快时更清晰',
+  '和弦：1-2-3 孔同时吹（C 和弦）、1-2-3 孔同时吸（G 和弦），吹出「火车节奏」',
+  '渐强渐弱：一口长音从弱到强再到弱，持续 8 拍',
+  '复习任意 2 首曲目，加入断奏']},
+ {t:'表现技巧：颤音与舌堵入门', g:'能做出手颤音和喉颤音，了解舌堵法', k:[
+  '手颤音：右手杯状的开合，慢 → 快，在 −4 长音上练',
+  '喉颤音：用喉咙发「哈-哈-哈」脉冲，均匀 4 下/拍',
+  '舌堵单音：嘴含住 4 个孔，舌头挡住左边 3 个，只让最右孔出声',
+  '舌拍八度：含住 1–4 孔，舌头挡住 2、3 孔，同时吹 1 和 4（两个 C）',
+  '给《送别》长音加上颤音']},
+ {t:'压音入门：4 孔、1 孔、6 孔', g:'能把 −4 稳定压低半音（−4\'）', k:[
+  '先用口型找感觉：吸 −4 时慢慢从「咿」变成「呜」，舌根往下后方沉',
+  '−4 → −4\' → −4 慢速往返 10 次，用调音器看音高变化',
+  '同样方法练 −1\' 和 −6\'（这两个最「浅」，比 −4 容易）',
+  '每次压音练习不超过 5 分钟，中间休息，别用蛮力',
+  '曲目「压音练习：4 孔」跟练模式']},
+ {t:'压音进阶：2 孔、3 孔', g:'−2\'、−2\'\'、−3\' 能吹准（误差 ±20 音分以内）', k:[
+  '−2 → −2\' → −2\'\'：先找到最低的 −2\'\'，再找中间的 −2\'',
+  '−3 分 3 层：−3\'（Bb）、−3\'\'（A）、−3\'\'\'（Ab），先练 −3\'\'',
+  '调音器练习：每个压音稳住 4 拍，指针在中间',
+  '用压音补上低音区音阶：3 −3\'\' −3 4（G A B C）',
+  '复习 −4\' 和 −1\'，保持手感']},
+ {t:'二把位与 12 小节布鲁斯', g:'理解二把位（以 −2 为主音的 G 调），能吹 12 小节布鲁斯框架', k:[
+  '二把位概念：C 调琴吹 G 调，主音是 −2（或 3），这是布鲁斯最常用的吹法',
+  'G 布鲁斯音阶：−2 −3\'\' 4 −4\' −4 −5 6，上行下行',
+  '12 小节结构 I-I-I-I / IV-IV-I-I / V-IV-I-V，用「12 小节布鲁斯」练习曲',
+  '和弦：1-2-3-4 孔一起吸 = G7（I 和弦），是布鲁斯最有味道的声音',
+  '跟着网上任意一段「G blues backing track」慢速伴奏乱吹 3 分钟']},
+ {t:'布鲁斯律动', g:'能吹出 shuffle 三连音律动，并用 −2 / −4 做简单乐句', k:[
+  'Shuffle：用「哒~啊哒~啊」三连音节奏吸 1-2-3 和弦，节拍器 70',
+  '火车节奏：吸-吸-吹-吹 和弦交替（「chug-a chug-a」）',
+  '经典乐句：−2 −3\' −4 / −4\' −4 −3\'\' −2，压音带滑音',
+  'Call & Response：吹一句 2 小节，停 2 小节，自己「回答」一句',
+  '在长音上同时用颤音 + 压音']},
+ {t:'高音吹压与其他把位', g:'能做出 8、9、10 孔吹压，尝试三把位（D 小调）', k:[
+  '高音吹压：8\'、9\'、10\'、10\'\'——嘴唇收紧，舌头向上前方，很小的气',
+  '三把位（D 多利亚）：以 −4 为主音，音阶 −4 −5 6 −6 −7 −8 8 −9',
+  '用三把位吹一段小调旋律（如「渔光曲」式的抒情句）',
+  '了解「超吹 overblow」（SP20 未调校，先了解概念即可）',
+  '复习一首一把位曲子 + 一首布鲁斯']},
+ {t:'综合与复盘', g:'录一首完整作品，制定下一阶段目标', k:[
+  '选一首最喜欢的曲子，完整、带表情（颤音、强弱）地录下来',
+  '对着伴奏做一次 2 分钟的布鲁斯即兴并录音',
+  '用调音器把所有压音过一遍，记下最弱的 2 个',
+  '回看第 1 周的录音（如果有），对比进步',
+  '写下一阶段计划：更多曲目 / 换调琴（A 调、G 调）/ 舌堵深入']},
+];
+
+const SONGS = [
+ {n:'小星星', lv:'第2周', bpm:90, tab:'4 4 6 6 -6 -6 6~ | -5 -5 5 5 -4 -4 4~ | 6 6 -5 -5 5 5 -4~ | 6 6 -5 -5 5 5 -4~ | 4 4 6 6 -6 -6 6~ | -5 -5 5 5 -4 -4 4~'},
+ {n:'两只老虎', lv:'第2周', bpm:110, tab:'4 -4 5 4 | 4 -4 5 4 | 5 -5 6~ | 5 -5 6~ | 6 -6 6 -5 5 4 | 6 -6 6 -5 5 4 | 4 3 4~ | 4 3 4~'},
+ {n:'玛丽有只小羊羔', lv:'第3周', bpm:100, tab:'5 -4 4 -4 | 5 5 5~ | -4 -4 -4~ | 5 6 6~ | 5 -4 4 -4 | 5 5 5 5 | -4 -4 5 -4 | 4~~~'},
+ {n:'欢乐颂', lv:'第3周', bpm:100, tab:'5 5 -5 6 | 6 -5 5 -4 | 4 4 -4 5 | 5~ -4 -4~ | 5 5 -5 6 | 6 -5 5 -4 | 4 4 -4 5 | -4~ 4 4~ | -4 -4 5 4 | -4 5 -5 5 4 | -4 5 -5 5 -4 | 4 -4 3~ | 5 5 -5 6 | 6 -5 5 -4 | 4 4 -4 5 | -4~ 4 4~'},
+ {n:'生日快乐（高音区）', lv:'第3周', bpm:100, tab:'6 6 -6 6 7 -7~ | 6 6 -6 6 -8 7~ | 6 6 9 8 7 -7 -6~ | -9 -9 8 7 -8 7~'},
+ {n:'送别', lv:'第4周', bpm:80, tab:'6 5 6 7~ | -6 7 6~ | 6 4 -4 5 -4 4 | -4~~~ | 6 5 6 7 -7 | -6 7 6~ | 6 -4 5 -5 -3 | 4~~~ | -6 7 7~ | -7 -6 -7 7~ | -6 -7 7 -6 -6 6 5 4 | -4~~~ | 6 5 6 7 -7 | -6 7 6~ | 6 -4 5 -5 -3 | 4~~~'},
+ {n:'练习：C 大调全音域音阶', lv:'第4周', bpm:80, tab:"4 -4 5 -5 6 -6 -7 7 | -8 8 -9 9 -10 10~ | 10 -10 9 -9 8 -8 7 -7 | -6 6 -5 5 -4 4~"},
+ {n:'压音练习：4 孔', lv:'第7周', bpm:60, tab:"-4~ -4'~ -4~ -4'~ | 4 -4' -4 5 | -4~ -4'~ -4~~~"},
+ {n:'压音练习：1 孔 / 6 孔', lv:'第7周', bpm:60, tab:"-1~ -1'~ -1~ 1~ | -6~ -6'~ -6~ 6~"},
+ {n:'压音练习：2 孔 / 3 孔', lv:'第8周', bpm:60, tab:"-2~ -2'~ -2''~ -2'~ -2~ | -3~ -3'~ -3''~ -3'''~ -3''~ -3'~ -3~ | 3 -3'' -3 4~"},
+ {n:'G 布鲁斯音阶（二把位）', lv:'第9周', bpm:70, tab:"-2 -3'' 4 -4' -4 -5 6~ | 6 -5 -4 -4' 4 -3'' -2~~"},
+ {n:'12 小节布鲁斯（无压音版）', lv:'第9周', bpm:90, tab:'-2 -4 5 -4 | -2 -4 5 -4 | -2 -4 5 -4 | -2 -4 5 -4 | 4 5 6 5 | 4 5 6 5 | -2 -4 5 -4 | -2 -4 5 -4 | -4 -5 -6 -5 | 4 5 6 5 | -2 -4 5 -4 | -4 -5 -6 -5'},
+ {n:'布鲁斯乐句', lv:'第10周', bpm:70, tab:"-2 -3' -4~ | -4' -4 -3'' -2~ | -4 -5 6 -5 | -4 -4' -3'' -2~~"},
+ {n:'高音吹压练习', lv:'第11周', bpm:60, tab:"8~ 8'~ 8~ | 9~ 9'~ 9~ | 10~ 10'~ 10''~ 10'~ 10~"},
+];
+
+// 音高：吹/吸的 MIDI 号（C 调）
+const BLOW = [60,64,67,72,76,79,84,88,91,96];
+const DRAW = [62,67,71,74,77,81,83,86,89,93];
+const DRAW_BENDS = {1:1,2:2,3:3,4:1,6:1};
+const BLOW_BENDS = {8:1,9:1,10:2};
+const NOTE_NAMES = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const SOLFA = {60:'1',62:'2',64:'3',65:'4',67:'5',69:'6',71:'7'};
+const noteName = m => NOTE_NAMES[m%12] + (Math.floor(m/12)-1);
+const solfa = m => { const s = SOLFA[60 + (m%12)]; if(!s) return ''; const o = Math.floor(m/12)-5; return s + (o>0?'̇'.repeat(o):o<0?'̣'.repeat(-o):''); };
+function parseTok(t){
+  const m = /^(-?)(\d+)('*)(~*)$/.exec(t); if(!m) return null;
+  const h = +m[2]; if(h<1||h>10) return null;
+  const draw = m[1]==='-', bend = m[3].length;
+  return {t, draw, h, bend, beats:1+m[4].length, midi:(draw?DRAW:BLOW)[h-1]-bend};
+}
+const midiToTabs = {};
+for(let h=1;h<=10;h++){
+  const add=(m,s)=>(midiToTabs[m]=midiToTabs[m]||[]).push(s);
+  add(BLOW[h-1], ''+h); add(DRAW[h-1], '-'+h);
+  for(let b=1;b<=(DRAW_BENDS[h]||0);b++) add(DRAW[h-1]-b, '-'+h+"'".repeat(b));
+  for(let b=1;b<=(BLOW_BENDS[h]||0);b++) add(BLOW[h-1]-b, h+"'".repeat(b));
+}
+
+// ============== 存储 ==============
+const KEY='harmonica-diary-v1';
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const TODAY=()=>ymd(new Date());
+let S; try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){S={}}
+S.start=S.start||TODAY(); S.logs=S.logs||{}; S.goal=S.goal||20; S.learned=S.learned||{};
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+save();
+const logOf=d=>S.logs[d]||(S.logs[d]={tasks:[],secs:0,min:0,note:'',mood:'',checked:false});
+function dayIdx(){return Math.max(0,Math.round((parseD(TODAY())-parseD(S.start))/864e5))}
+function curWeek(){return Math.min(WEEKS.length,Math.floor(dayIdx()/7)+1)}
+
+const $=s=>document.querySelector(s);
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ============== 导航 ==============
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
+  if(b.dataset.t==='log')renderLog(); if(b.dataset.t==='plan')renderPlan();};
+
+// ============== 今日 ==============
+function todayTasks(){const w=WEEKS[curWeek()-1];return w.k}
+function renderToday(){
+  const d=TODAY(), L=logOf(d), w=curWeek(), W=WEEKS[w-1];
+  $('#tdTitle').textContent=`第 ${dayIdx()+1} 天 · 第 ${w} 周：${W.t}`;
+  $('#tdGoal').textContent='本周目标：'+W.g;
+  $('#tdBadge').textContent=L.checked?'今日已打卡 ✓':'今日未打卡';
+  $('#tdBadge').className='badge'+(L.checked?' ok':'');
+  $('#tdTasks').innerHTML=todayTasks().map((k,i)=>`<label class="${L.tasks.includes(i)?'done':''}"><input type="checkbox" data-i="${i}" ${L.tasks.includes(i)?'checked':''}><span>${esc(k)}</span></label>`).join('');
+  $('#tdNote').value=L.note; $('#tdMood').value=L.mood;
+  $('#tdMin').value=L.min||''; $('#tmrGoal').textContent=`每日目标 ${S.goal} 分钟`;
+  $('#checkin').textContent=L.checked?'更新今日记录':'✅ 今日打卡';
+  drawTimer();
+}
+$('#tdTasks').onchange=e=>{const i=+e.target.dataset.i,L=logOf(TODAY());
+  L.tasks=e.target.checked?[...new Set([...L.tasks,i])]:L.tasks.filter(x=>x!==i);save();renderToday();};
+$('#tdNote').oninput=e=>{logOf(TODAY()).note=e.target.value;save()};
+$('#tdMood').onchange=e=>{logOf(TODAY()).mood=e.target.value;save()};
+$('#tdMin').oninput=e=>{logOf(TODAY()).min=Math.max(0,+e.target.value||0);save()};
+
+// 计时器
+let tRun=null;
+function secsNow(){const L=logOf(TODAY());return L.secs+(tRun?(Date.now()-tRun)/1000:0)}
+function drawTimer(){const s=Math.floor(secsNow());$('#tmr').textContent=`${pad(Math.floor(s/60))}:${pad(s%60)}`;
+  $('#tmr').style.color=s>=S.goal*60?'var(--ok)':'';}
+setInterval(()=>{if(tRun)drawTimer()},500);
+$('#tmrBtn').onclick=()=>{const L=logOf(TODAY());
+  if(tRun){L.secs+=(Date.now()-tRun)/1000;tRun=null;$('#tmrBtn').textContent='继续';syncMin();save()}
+  else{tRun=Date.now();$('#tmrBtn').textContent='暂停'}};
+$('#tmrReset').onclick=()=>{if(!confirm('清零今天的计时？'))return;tRun=null;logOf(TODAY()).secs=0;$('#tmrBtn').textContent='开始';save();drawTimer()};
+function syncMin(){const L=logOf(TODAY());const m=Math.round(secsNow()/60);if(m>(L.min||0)){L.min=m;$('#tdMin').value=m}}
+window.addEventListener('beforeunload',()=>{if(tRun){logOf(TODAY()).secs=secsNow();save()}});
+
+$('#checkin').onclick=()=>{
+  syncMin(); const L=logOf(TODAY());
+  if(!L.min){const v=prompt('今天练了多少分钟？',S.goal);if(v===null)return;L.min=Math.max(1,+v||S.goal)}
+  const first=!L.checked; L.checked=true; save(); renderToday();
+  const st=streaks();
+  toast(first?`打卡成功！已连续 ${st.cur} 天 🔥`:'记录已更新');
+};
+
+// ============== 打卡统计 ==============
+function streaks(){
+  const days=Object.keys(S.logs).filter(d=>S.logs[d].checked).sort();
+  let best=0,run=0,prev=null;
+  for(const d of days){run=(prev&&Math.round((parseD(d)-parseD(prev))/864e5)===1)?run+1:1;best=Math.max(best,run);prev=d}
+  let cur=0,x=new Date(); if(!S.logs[ymd(x)]?.checked)x.setDate(x.getDate()-1);
+  while(S.logs[ymd(x)]?.checked){cur++;x.setDate(x.getDate()-1)}
+  const min=days.reduce((a,d)=>a+(S.logs[d].min||0),0);
+  return {cur,best,days:days.length,min};
+}
+function renderLog(){
+  const st=streaks();
+  $('#stStreak').textContent=st.cur;$('#stBest').textContent=st.best;$('#stDays').textContent=st.days;$('#stMin').textContent=st.min;
+  const end=new Date(), start=new Date(); start.setDate(end.getDate()-7*26+1); start.setDate(start.getDate()-start.getDay());
+  let h='';for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1)){
+    const k=ymd(d),L=S.logs[k];let lv=0;
+    if(L?.checked){const r=(L.min||0)/S.goal;lv=r>=1.5?4:r>=1?3:r>=.5?2:1}
+    h+=`<i class="l${lv}${k===TODAY()?' today':''}" title="${k}${L?.checked?' · '+(L.min||0)+'分钟':''}"></i>`;}
+  $('#heat').innerHTML=h;
+  const ds=Object.keys(S.logs).filter(d=>S.logs[d].checked||S.logs[d].note).sort().reverse().slice(0,60);
+  $('#diary').innerHTML=ds.length?ds.map(d=>{const L=S.logs[d];
+    return `<div style="border-bottom:1px dashed var(--line);padding:6px 0"><b>${d}</b> <span class="dim small">${L.checked?'✓ '+(L.min||0)+' 分钟':'未打卡'} · 完成任务 ${L.tasks.length} 项 ${esc(L.mood||'')}</span>${L.note?`<div class="small">${esc(L.note)}</div>`:''}</div>`}).join(''):'<p class="dim">还没有记录，去「今日」开始第一天吧。</p>';
+  $('#goalIn').value=S.goal;
+}
+$('#goalIn').onchange=e=>{S.goal=Math.max(5,+e.target.value||20);save();renderLog();renderToday()};
+$('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=`口琴日课备份-${TODAY()}.json`;a.click()};
+$('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.logs)throw 0;if(!confirm('导入会覆盖当前数据，确定？'))return;S=d;save();renderAll();toast('导入成功')}catch(_){alert('文件格式不对')}};
+
+// ============== 课程 ==============
+function renderPlan(){
+  const cw=curWeek();
+  $('#weeks').innerHTML=WEEKS.map((w,i)=>`<div class="week ${i+1===cw?'cur':i+1<cw?'past':''}" data-w="${i+1}">
+    <b>第 ${i+1} 周 · ${esc(w.t)}</b> ${i+1===cw?'<span class="badge">当前</span>':i+1<cw?'<span class="badge ok">已过</span>':''}
+    <div class="small dim">目标：${esc(w.g)}</div>
+    ${i+1===cw?`<ul class="small">${w.k.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`:''}</div>`).join('');
+}
+$('#weeks').onclick=e=>{const el=e.target.closest('.week');if(!el)return;const w=+el.dataset.w;
+  if(w===curWeek())return; if(!confirm(`把第 ${w} 周设为当前周？`))return;
+  const d=new Date();d.setDate(d.getDate()-(w-1)*7);S.start=ymd(d);save();renderPlan();renderToday();toast(`已切换到第 ${w} 周`)};
+
+// ============== 音频 ==============
+let AC=null;const ac=()=>{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC};
+const mfreq=m=>440*Math.pow(2,(m-69)/12);
+function playNote(m,dur=.6,when=0){
+  const c=ac(),t=c.currentTime+when,o=c.createOscillator(),o2=c.createOscillator(),f=c.createBiquadFilter(),g=c.createGain();
+  o.type='sawtooth';o2.type='square';o.frequency.value=mfreq(m);o2.frequency.value=mfreq(m)*1.003;
+  f.type='lowpass';f.frequency.value=Math.min(6000,mfreq(m)*4);f.Q.value=1;
+  const g2=c.createGain();g2.gain.value=.3;o2.connect(g2).connect(f);o.connect(f).connect(g).connect(c.destination);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.04);g.gain.setValueAtTime(.18,t+Math.max(.05,dur-.08));g.gain.linearRampToValueAtTime(0,t+dur);
+  o.start(t);o2.start(t);o.stop(t+dur+.02);o2.stop(t+dur+.02);
+}
+function click(acc,when){const c=ac(),t=when,o=c.createOscillator(),g=c.createGain();o.frequency.value=acc?1500:1000;
+  g.gain.setValueAtTime(.4,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g).connect(c.destination);o.start(t);o.stop(t+.06)}
+
+// ============== 音孔图 ==============
+function renderHarp(){
+  const cell=(cls,m,tab)=>`<td class="${cls}" data-m="${m}" data-tab="${tab}">${tab}<small>${noteName(m)} ${solfa(m)}</small></td>`;
+  let rows='';
+  rows+='<tr><td class="k">吹压 \'\'</td>'+[...Array(10)].map((_,i)=>(BLOW_BENDS[i+1]||0)>=2?cell('bb',BLOW[i]-2,(i+1)+"''"):'<td></td>').join('')+'</tr>';
+  rows+='<tr><td class="k">吹压 \'</td>'+[...Array(10)].map((_,i)=>BLOW_BENDS[i+1]?cell('bb',BLOW[i]-1,(i+1)+"'"):'<td></td>').join('')+'</tr>';
+  rows+='<tr><td class="k">吹 +</td>'+BLOW.map((m,i)=>cell('b',m,''+(i+1))).join('')+'</tr>';
+  rows+='<tr><td class="k">孔</td>'+BLOW.map((_,i)=>`<td class="n">${i+1}</td>`).join('')+'</tr>';
+  rows+='<tr><td class="k">吸 −</td>'+DRAW.map((m,i)=>cell('d',m,'-'+(i+1))).join('')+'</tr>';
+  for(let b=1;b<=3;b++)rows+=`<tr><td class="k">吸压 ${"'".repeat(b)}</td>`+[...Array(10)].map((_,i)=>(DRAW_BENDS[i+1]||0)>=b?cell('db',DRAW[i]-b,'-'+(i+1)+"'".repeat(b)):'<td></td>').join('')+'</tr>';
+  $('#harp').innerHTML=rows;
+}
+$('#harp').onclick=e=>{const td=e.target.closest('td[data-m]');if(td)playNote(+td.dataset.m,.8)};
+
+// ============== 节拍器 ==============
+let met=null,metBeat=0,metNext=0;
+function drawBeats(){const n=+$('#mSig').value||4;$('#mBeats').innerHTML=[...Array(n)].map((_,i)=>`<span class="beat${i===0&&+$('#mSig').value?' acc':''}"></span>`).join('')}
+$('#mBpm').oninput=e=>$('#mBpmV').textContent=e.target.value;
+$('#mSig').onchange=drawBeats;
+$('#mBtn').onclick=()=>{
+  if(met){clearInterval(met);met=null;$('#mBtn').textContent='开始';return}
+  const c=ac();metBeat=0;metNext=c.currentTime+.1;$('#mBtn').textContent='停止';
+  met=setInterval(()=>{const sig=+$('#mSig').value,n=sig||4;
+    while(metNext<c.currentTime+.12){const b=metBeat%n,acc=sig&&b===0;click(acc,metNext);
+      const delay=(metNext-c.currentTime)*1000;setTimeout(()=>{document.querySelectorAll('#mBeats .beat').forEach((x,i)=>x.classList.toggle('on',i===b))},Math.max(0,delay));
+      metNext+=60/+$('#mBpm').value;metBeat++;}},25);
+};
+
+// ============== 麦克风 & 音高检测 ==============
+let mic=null; const micListeners=new Set();
+async function startMic(){
+  if(mic)return true;
+  try{const c=ac(),st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const src=c.createMediaStreamSource(st),an=c.createAnalyser();an.fftSize=2048;src.connect(an);
+    const buf=new Float32Array(an.fftSize);mic={st,an,buf};
+    (function loop(){if(!mic)return;an.getFloatTimeDomainData(buf);const f=detectPitch(buf,c.sampleRate);micListeners.forEach(fn=>fn(f));requestAnimationFrame(loop)})();
+    return true;
+  }catch(e){alert('无法打开麦克风：'+e.message+'\n（请允许浏览器使用麦克风；直接双击打开 html 文件在 Chrome / Edge 中一般可用）');return false}
+}
+function stopMic(){if(!mic||micListeners.size)return;mic.st.getTracks().forEach(t=>t.stop());mic=null}
+function detectPitch(buf,sr){
+  let n=buf.length,rms=0;for(let i=0;i<n;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/n);if(rms<0.012)return -1;
+  let r1=0,r2=n-1;const th=.2;
+  for(let i=0;i<n/2;i++)if(Math.abs(buf[i])<th){r1=i;break}
+  for(let i=1;i<n/2;i++)if(Math.abs(buf[n-i])<th){r2=n-i;break}
+  const b=buf.slice(r1,r2);n=b.length;const c=new Float32Array(n);
+  for(let i=0;i<n;i++)for(let j=0;j<n-i;j++)c[i]+=b[j]*b[j+i];
+  let d=0;while(d<n-1&&c[d]>c[d+1])d++;
+  let mx=-1,mp=-1;for(let i=d;i<n;i++)if(c[i]>mx){mx=c[i];mp=i}
+  if(mp<=0||mp>=n-1)return -1;
+  const x1=c[mp-1],x2=c[mp],x3=c[mp+1],a=(x1+x3-2*x2)/2,bb=(x3-x1)/2;
+  const T=a?mp-bb/(2*a):mp;const f=sr/T;return (f>200&&f<2400)?f:-1;
+}
+const f2midi=f=>69+12*Math.log2(f/440);
+
+// 调音器
+let tnOn=false;
+function tunerFn(f){
+  document.querySelectorAll('#harp td.hit').forEach(x=>x.classList.remove('hit'));
+  if(f<0){$('#tnNote').style.opacity=.35;return}
+  const mf=f2midi(f),m=Math.round(mf),cents=Math.round((mf-m)*100);
+  $('#tnNote').style.opacity=1;$('#tnNote').textContent=noteName(m);
+  const tabs=midiToTabs[m];$('#tnHole').textContent=tabs?'口琴位置：'+tabs.join(' 或 '):'（这台琴上没有这个音）';
+  $('#tnNeedle').style.left=`calc(${50+cents}% - 2px)`;
+  $('#tnCents').textContent=`偏差 ${cents>0?'+':''}${cents} 音分 · ${f.toFixed(1)} Hz`;
+  $('#tnNeedle').style.background=Math.abs(cents)<=15?'var(--ok)':'var(--acc)';
+  document.querySelectorAll(`#harp td[data-m="${m}"]`).forEach(x=>x.classList.add('hit'));
+}
+$('#tnBtn').onclick=async()=>{
+  if(tnOn){micListeners.delete(tunerFn);tnOn=false;stopMic();$('#tnBtn').textContent='🎤 开启麦克风';$('#tnNote').textContent='--';return}
+  if(await startMic()){micListeners.add(tunerFn);tnOn=true;$('#tnBtn').textContent='关闭麦克风'}
+};
+
+// ============== 曲谱 ==============
+function renderSongs(){
+  $('#songList').innerHTML=SONGS.map((s,i)=>{
+    const toks=s.tab.split(/\s+/);let k=0;
+    const chips=toks.map(t=>{if(t==='|')return '<span class="bar">|</span>';const p=parseTok(t);if(!p)return '';
+      return `<span class="${p.draw?'d':'b'}" data-k="${k++}" title="${noteName(p.midi)}">${t.replace(/~/g,'')}${'·'.repeat(p.beats-1)}</span>`}).join('');
+    return `<div class="song" data-s="${i}">
+      <div class="row" style="justify-content:space-between"><div><b>${esc(s.n)}</b> <span class="badge">${s.lv}</span> ${S.learned[s.n]?'<span class="badge ok">已学会</span>':''}</div>
+      <div class="row"><button class="btn ghost" data-a="play">▶ 示范</button><button class="btn ghost" data-a="follow">🎤 跟练</button><button class="btn ghost" data-a="learn">${S.learned[s.n]?'取消已学会':'标记已学会'}</button></div></div>
+      <div class="tab">${chips}</div></div>`}).join('');
+}
+const songNotes=i=>SONGS[i].tab.split(/\s+/).map(parseTok).filter(Boolean);
+let playTimers=[],follow=null;
+function stopAll(){playTimers.forEach(clearTimeout);playTimers=[];
+  document.querySelectorAll('.tab span.cur,.tab span.ok').forEach(x=>x.classList.remove('cur','ok'));
+  if(follow){micListeners.delete(follow.fn);follow=null;stopMic();$('#followInfo').textContent=''}
+  document.querySelectorAll('[data-a=play]').forEach(b=>b.textContent='▶ 示范');
+  document.querySelectorAll('[data-a=follow]').forEach(b=>b.textContent='🎤 跟练');}
+$('#songSpeed').oninput=e=>$('#songSpeedV').textContent=e.target.value+'%';
+$('#songList').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;const el=b.closest('.song'),i=+el.dataset.s,s=SONGS[i];
+  const chip=k=>el.querySelector(`.tab span[data-k="${k}"]`);
+  if(b.dataset.a==='learn'){S.learned[s.n]=!S.learned[s.n];save();stopAll();renderSongs();return}
+  if(b.dataset.a==='play'){
+    const was=b.textContent.startsWith('■');stopAll();if(was)return;b.textContent='■ 停止';
+    const beat=60/(s.bpm*$('#songSpeed').value/100);let t=0;ac();
+    songNotes(i).forEach((p,k)=>{const d=p.beats*beat;playNote(p.midi,d*.92,t+.05);
+      playTimers.push(setTimeout(()=>{el.querySelectorAll('.tab span.cur').forEach(x=>x.classList.remove('cur'));chip(k)?.classList.add('cur')},(t+.05)*1000));t+=d});
+    playTimers.push(setTimeout(stopAll,(t+.3)*1000));return;
+  }
+  if(b.dataset.a==='follow'){
+    const was=b.textContent.startsWith('■');stopAll();if(was)return;
+    if(!await startMic())return;b.textContent='■ 结束跟练';
+    const notes=songNotes(i);let k=0,hold=0,needGap=false,lastNote=-1;const t0=Date.now();
+    const show=()=>{el.querySelectorAll('.tab span.cur').forEach(x=>x.classList.remove('cur'));chip(k)?.classList.add('cur');
+      $('#followInfo').textContent=`跟练《${s.n}》：第 ${k+1}/${notes.length} 个音 → 请吹 ${notes[k].t.replace(/~/g,'')}（${noteName(notes[k].midi)}）`};
+    show();
+    follow={fn:f=>{
+      if(f<0){hold=0;needGap=false;return}
+      const m=Math.round(f2midi(f));
+      if(needGap&&m===lastNote)return; needGap=false;
+      if(m===notes[k].midi){if(++hold>=5){chip(k)?.classList.add('ok');lastNote=m;k++;hold=0;
+          if(k>=notes.length){const sec=Math.round((Date.now()-t0)/1000);stopAll();toast(`《${s.n}》完成！用时 ${sec} 秒 🎉`);return}
+          needGap=notes[k].midi===m;show();}}
+      else hold=0;
+    }};
+    micListeners.add(follow.fn);
+  }
+};
+
+// ============== 启动 ==============
+function renderAll(){renderToday();renderLog();renderPlan();renderSongs();}
+renderHarp();drawBeats();renderAll();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+// 跨过午夜时刷新
+let lastDay=TODAY();setInterval(()=>{if(TODAY()!==lastDay){if(tRun){logOf(lastDay).secs+=(Date.now()-tRun)/1000;tRun=Date.now()}lastDay=TODAY();renderAll()}},60000);
+</script>
+</body>
+</html>
