@@ -280,7 +280,7 @@ main{padding-bottom:140px}
 
 </main>
 <div class="toast" id="toast"></div>
-<div class="micbar" id="micBar"></div>
+<div class="micbar" id="micBar"><button class="btn ghost" id="micSkip" style="float:right;margin-left:8px">跳过 ⏭</button><div id="micBody"></div></div>
 
 <script>
 // ============== 数据 ==============
@@ -574,22 +574,28 @@ document.addEventListener('click',()=>{if(AC&&AC.state!=='running')AC.resume()})
 function stopMic(){if(!mic||micListeners.size)return;mic.st.getTracks().forEach(t=>t.stop());try{mic.src.disconnect()}catch(_){}mic=null;micBar(null)}
 // YIN 音高检测：对口琴这种泛音丰富的声音比普通自相关更不容易判错八度
 let yinD=null;
+// micLevel：最近约 20ms 的音量；micMin：其中最安静的 5ms 小段（用来发现吐音/换气造成的短暂断开）
+let micMin=0;
 function detectPitch(buf,sr){
-  const n=buf.length;let rms=0;for(let i=0;i<n;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/n);micLevel=rms;
+  const n=buf.length,B=256;let tot=0,mn=1;
+  for(let k=n-4*B;k<n;k+=B){let s=0;for(let i=k;i<k+B;i++)s+=buf[i]*buf[i];tot+=s;mn=Math.min(mn,Math.sqrt(s/B))}
+  const rms=Math.sqrt(tot/(4*B));micLevel=rms;micMin=mn;
   if(rms<0.003)return -1;
-  const minT=Math.floor(sr/2500),maxT=Math.min(Math.floor(sr/180),n>>1),W=n-maxT;
+  // 只分析最新的一段音频，减少延迟
+  const minT=Math.floor(sr/2500),maxT=Math.min(Math.floor(sr/180),n>>2),W=Math.min(1024,n-maxT),o=n-W-maxT;
   if(!yinD||yinD.length<maxT+2)yinD=new Float32Array(maxT+2);const d=yinD;
   let sum=0;d[0]=1;
-  for(let t=1;t<=maxT;t++){let s=0;for(let j=0;j<W;j++){const x=buf[j]-buf[j+t];s+=x*x}sum+=s;d[t]=sum?s*t/sum:1}
+  for(let t=1;t<=maxT;t++){let s=0;for(let j=o;j<o+W;j++){const x=buf[j]-buf[j+t];s+=x*x}sum+=s;d[t]=sum?s*t/sum:1}
   let T=-1;
-  for(let t=Math.max(2,minT);t<maxT;t++)if(d[t]<0.15){while(t+1<maxT&&d[t+1]<d[t])t++;T=t;break}
-  if(T<0){let mv=1;for(let t=Math.max(2,minT);t<maxT;t++)if(d[t]<mv){mv=d[t];T=t}if(mv>0.4)return -1}
+  for(let t=Math.max(2,minT);t<maxT;t++)if(d[t]<0.2){while(t+1<maxT&&d[t+1]<d[t])t++;T=t;break}
+  if(T<0){let mv=1;for(let t=Math.max(2,minT);t<maxT;t++)if(d[t]<mv){mv=d[t];T=t}if(mv>0.5)return -1}
   const a=d[T-1],b=d[T],c=d[T+1],den=a+c-2*b,p=den?T+(a-c)/(2*den):T;
   const f=sr/p;return (f>180&&f<2500)?f:-1;
 }
 const f2midi=f=>69+12*Math.log2(f/440);
 // 底部的收音状态条（跟练时显示：目标音、听到的音、音量）
-function micBar(html){const b=$('#micBar');if(html===null){b.classList.remove('on');return}b.innerHTML=html;b.classList.add('on')}
+function micBar(html,withSkip){const b=$('#micBar');if(html===null){b.classList.remove('on');return}$('#micBody').innerHTML=html;$('#micSkip').style.display=withSkip?'':'none';b.classList.add('on')}
+$('#micSkip').onclick=()=>{if(follow)follow.skip()};
 const levelHtml=()=>{const w=Math.min(100,Math.round(micLevel*700));return `<span class="lvl"><i style="width:${w}%"></i></span>`};
 
 // 调音器
@@ -643,29 +649,32 @@ $('#songList').onclick=async e=>{
   if(b.dataset.a==='follow'){
     const was=b.textContent.startsWith('■');stopAll();if(was)return;
     if(!await startMic())return;b.textContent='■ 结束跟练';
-    const notes=songNotes(i);let k=0,holdT=0,needGap=false,peak=0,heard='—',lastHeardT=0;const t0=Date.now();
-    // 同一个音名、相差不超过一个八度都算对（避免八度误判导致卡住）
-    const same=(m,t)=>((m-t)%12+12)%12===0&&Math.abs(m-t)<=12;
+    const notes=songNotes(i);let k=0,score=0,needGap=false,noteLvl=0,heard='—',lastHeardT=0,lastT=performance.now(),lastBar=0;const t0=Date.now();
+    // 和目标音的距离（半音，按音名算，高低一个八度也算对）
+    const dist=(mf,t)=>{if(Math.abs(mf-t)>12.6)return 99;const r=((mf-t)%12+12)%12;return Math.min(r,12-r)};
     const show=()=>{el.querySelectorAll('.tab span.cur').forEach(x=>x.classList.remove('cur'));const c=chip(k);c?.classList.add('cur');
       c?.scrollIntoView({block:'center',behavior:'smooth'})};
-    const bar=()=>{const tgt=notes[k];
+    const bar=(force)=>{const nw=performance.now();if(!force&&nw-lastBar<100)return;lastBar=nw;const tgt=notes[k];
       const quiet=Date.now()-t0>4000&&!lastHeardT;
       micBar(`<div><b>《${esc(s.n)}》</b> ${k+1}/${notes.length} · 请吹 <span class="big ${tgt.draw?'d':'b'}">${tgt.t.replace(/~/g,'')}</span> ${noteName(tgt.midi)}</div>
-        <div class="small">听到：<b>${heard}</b> ${levelHtml()} ${needGap?'<span class="dim">（同一个音，请断开再吹一次）</span>':''}</div>
-        ${quiet?'<div class="small" style="color:var(--draw)">还没听到声音：检查是否允许了麦克风、音量条是否会动；靠近手机吹。</div>':''}`)};
-    show();bar();
-    follow={fn:f=>{
-      const now=performance.now();
-      if(f<0){holdT=0;if(micLevel<peak*0.5)needGap=false;heard='—';bar();return}
-      const m=Math.round(f2midi(f)),cents=Math.round((f2midi(f)-m)*100);lastHeardT=Date.now();
+        <div class="small">听到：<b>${heard}</b> ${levelHtml()} ${needGap?'<span style="color:var(--acc)">同一个音：用舌头「吐」一下或停顿一下再吹</span>':''}</div>
+        ${quiet?'<div class="small" style="color:var(--draw)">还没听到声音：检查是否允许了麦克风、音量条是否会动；靠近手机吹。</div>':''}`,true)};
+    const advance=()=>{chip(k)?.classList.add('ok');const prev=notes[k].midi;k++;score=0;
+      if(k>=notes.length){const sec=Math.round((Date.now()-t0)/1000);stopAll();toast(`《${s.n}》完成！用时 ${sec} 秒 🎉`);return}
+      needGap=prev===notes[k].midi;show();bar(true)};
+    show();bar(true);
+    follow={skip:advance,fn:f=>{
+      const now=performance.now(),dt=Math.min(50,now-lastT);lastT=now;
+      // 换气 / 吐音造成的短暂断开：最近某 5ms 的音量明显低于这个音的正常音量
+      if(needGap&&(micLevel<0.003||micMin<noteLvl*0.5)){needGap=false;score=0}
+      if(f<0){score=Math.max(0,score-dt*0.5);heard='—';bar();return}
+      const mf=f2midi(f),m=Math.round(mf),cents=Math.round((mf-m)*100);lastHeardT=Date.now();
+      noteLvl=noteLvl?noteLvl*0.9+micLevel*0.1:micLevel;
       heard=`${noteName(m)}${midiToTabs[m]?'（'+midiToTabs[m][0]+'）':''} ${cents>0?'+':''}${cents}`;
-      if(needGap){if(micLevel<peak*0.5||!same(m,notes[k].midi))needGap=false;else{bar();return}}
-      if(same(m,notes[k].midi)){peak=Math.max(peak,micLevel);
-        if(!holdT)holdT=now;
-        if(now-holdT>=120){chip(k)?.classList.add('ok');const prev=notes[k].midi;k++;holdT=0;
-          if(k>=notes.length){const sec=Math.round((Date.now()-t0)/1000);stopAll();toast(`《${s.n}》完成！用时 ${sec} 秒 🎉`);return}
-          needGap=same(prev,notes[k].midi);if(!needGap)peak=0;show();}}
-      else{holdT=0;peak=0}
+      if(needGap){bar();return}
+      // 累计「吹对」的时间：偶尔几帧识别不出来不会清零，累计到 60ms 就算通过
+      if(dist(mf,notes[k].midi)<0.6){score+=dt;if(score>=60){advance();return}}
+      else score=Math.max(0,score-dt);
       bar();
     }};
     micListeners.add(follow.fn);
