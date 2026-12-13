@@ -94,6 +94,13 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
  .song .row .btn{padding:6px 10px;font-size:13px}
  .tuner .note{font-size:54px}
 }ul.tips li{margin:3px 0}
+.micbar{position:fixed;left:0;right:0;bottom:0;background:#2a2219;border-top:2px solid var(--acc);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:20;display:none;line-height:1.7}
+.micbar.on{display:block}
+.micbar .big{display:inline-block;padding:0 8px;border-radius:6px;font:700 20px ui-monospace,Consolas,monospace}
+.micbar .big.b{background:#1d3442;color:#cfeaf6}.micbar .big.d{background:#432520;color:#f6d6ce}
+.lvl{display:inline-block;width:90px;height:8px;background:#15110d;border-radius:4px;vertical-align:middle;overflow:hidden}
+.lvl i{display:block;height:100%;background:var(--ok)}
+main{padding-bottom:140px}
 </style>
 </head>
 <body>
@@ -273,6 +280,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
 
 </main>
 <div class="toast" id="toast"></div>
+<div class="micbar" id="micBar"></div>
 
 <script>
 // ============== 数据 ==============
@@ -539,37 +547,56 @@ $('#mBtn').onclick=()=>{
 };
 
 // ============== 麦克风 & 音高检测 ==============
-let mic=null; const micListeners=new Set();
+let mic=null,micLevel=0,micSilent=0; const micListeners=new Set();
 async function startMic(){
   if(mic)return true;
-  try{const c=ac(),st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    const src=c.createMediaStreamSource(st),an=c.createAnalyser();an.fftSize=2048;src.connect(an);
-    const buf=new Float32Array(an.fftSize);mic={st,an,buf};
-    (function loop(){if(!mic)return;an.getFloatTimeDomainData(buf);const f=detectPitch(buf,c.sampleRate);micListeners.forEach(fn=>fn(f));requestAnimationFrame(loop)})();
-    return true;
-  }catch(e){alert('无法打开麦克风：'+e.message+'\n（请允许浏览器使用麦克风；直接双击打开 html 文件在 Chrome / Edge 中一般可用）');return false}
+  if(!navigator.mediaDevices?.getUserMedia){alert('这个浏览器不支持麦克风。请用 https 网址在 Safari / Chrome 中打开。');return false}
+  let st;
+  try{ // 先拿麦克风，再建音频（iOS Safari 先建 AudioContext 再开麦克风时可能收到全静音）
+    st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
+  }catch(e){alert('无法打开麦克风：'+e.message+'\n\n请在手机「设置」里允许这个浏览器使用麦克风，然后刷新页面再试。\niPhone：设置 → Safari → 麦克风；安卓：浏览器地址栏左侧的锁图标 → 权限。');return false}
+  mic={st};connectMic();
+  return true;
 }
-function stopMic(){if(!mic||micListeners.size)return;mic.st.getTracks().forEach(t=>t.stop());mic=null}
+function connectMic(){
+  const c=ac(),src=c.createMediaStreamSource(mic.st),an=c.createAnalyser();an.fftSize=2048;src.connect(an);
+  Object.assign(mic,{src,an,buf:new Float32Array(an.fftSize),rebuilt:mic.rebuilt||0});micSilent=0;
+  if(!mic.looping){mic.looping=true;(function loop(){if(!mic){return}
+    const c=AC;if(c.state!=='running'){micBar('⚠️ 声音引擎被暂停了，<b>点一下屏幕</b>即可继续收音');c.resume();requestAnimationFrame(loop);return}
+    mic.an.getFloatTimeDomainData(mic.buf);
+    // 检测 iOS 的「全零」静音 bug：连续约 1.5 秒数据完全为 0 → 重建音频连接
+    let mx=0;for(let i=0;i<mic.buf.length;i+=8)mx=Math.max(mx,Math.abs(mic.buf[i]));
+    if(mx===0){if(++micSilent>90&&mic.rebuilt<2){mic.rebuilt++;try{mic.src.disconnect()}catch(_){}AC.close();AC=null;ac();connectMic()}}else micSilent=0;
+    const f=detectPitch(mic.buf,c.sampleRate);micListeners.forEach(fn=>fn(f));requestAnimationFrame(loop)})();}
+}
+document.addEventListener('touchend',()=>{if(AC&&AC.state!=='running')AC.resume()},{passive:true});
+document.addEventListener('click',()=>{if(AC&&AC.state!=='running')AC.resume()});
+function stopMic(){if(!mic||micListeners.size)return;mic.st.getTracks().forEach(t=>t.stop());try{mic.src.disconnect()}catch(_){}mic=null;micBar(null)}
+// YIN 音高检测：对口琴这种泛音丰富的声音比普通自相关更不容易判错八度
+let yinD=null;
 function detectPitch(buf,sr){
-  let n=buf.length,rms=0;for(let i=0;i<n;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/n);if(rms<0.012)return -1;
-  let r1=0,r2=n-1;const th=.2;
-  for(let i=0;i<n/2;i++)if(Math.abs(buf[i])<th){r1=i;break}
-  for(let i=1;i<n/2;i++)if(Math.abs(buf[n-i])<th){r2=n-i;break}
-  const b=buf.slice(r1,r2);n=b.length;const c=new Float32Array(n);
-  for(let i=0;i<n;i++)for(let j=0;j<n-i;j++)c[i]+=b[j]*b[j+i];
-  let d=0;while(d<n-1&&c[d]>c[d+1])d++;
-  let mx=-1,mp=-1;for(let i=d;i<n;i++)if(c[i]>mx){mx=c[i];mp=i}
-  if(mp<=0||mp>=n-1)return -1;
-  const x1=c[mp-1],x2=c[mp],x3=c[mp+1],a=(x1+x3-2*x2)/2,bb=(x3-x1)/2;
-  const T=a?mp-bb/(2*a):mp;const f=sr/T;return (f>200&&f<2400)?f:-1;
+  const n=buf.length;let rms=0;for(let i=0;i<n;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/n);micLevel=rms;
+  if(rms<0.003)return -1;
+  const minT=Math.floor(sr/2500),maxT=Math.min(Math.floor(sr/180),n>>1),W=n-maxT;
+  if(!yinD||yinD.length<maxT+2)yinD=new Float32Array(maxT+2);const d=yinD;
+  let sum=0;d[0]=1;
+  for(let t=1;t<=maxT;t++){let s=0;for(let j=0;j<W;j++){const x=buf[j]-buf[j+t];s+=x*x}sum+=s;d[t]=sum?s*t/sum:1}
+  let T=-1;
+  for(let t=Math.max(2,minT);t<maxT;t++)if(d[t]<0.15){while(t+1<maxT&&d[t+1]<d[t])t++;T=t;break}
+  if(T<0){let mv=1;for(let t=Math.max(2,minT);t<maxT;t++)if(d[t]<mv){mv=d[t];T=t}if(mv>0.4)return -1}
+  const a=d[T-1],b=d[T],c=d[T+1],den=a+c-2*b,p=den?T+(a-c)/(2*den):T;
+  const f=sr/p;return (f>180&&f<2500)?f:-1;
 }
 const f2midi=f=>69+12*Math.log2(f/440);
+// 底部的收音状态条（跟练时显示：目标音、听到的音、音量）
+function micBar(html){const b=$('#micBar');if(html===null){b.classList.remove('on');return}b.innerHTML=html;b.classList.add('on')}
+const levelHtml=()=>{const w=Math.min(100,Math.round(micLevel*700));return `<span class="lvl"><i style="width:${w}%"></i></span>`};
 
 // 调音器
 let tnOn=false;
 function tunerFn(f){
   document.querySelectorAll('#harp td.hit').forEach(x=>x.classList.remove('hit'));
-  if(f<0){$('#tnNote').style.opacity=.35;return}
+  if(f<0){$('#tnNote').style.opacity=.35;$('#tnCents').innerHTML='音量 '+levelHtml()+(micLevel<0.003?' 没听到声音':'');return}
   const mf=f2midi(f),m=Math.round(mf),cents=Math.round((mf-m)*100);
   $('#tnNote').style.opacity=1;$('#tnNote').textContent=noteName(m);
   const tabs=midiToTabs[m];$('#tnHole').textContent=tabs?'口琴位置：'+tabs.join(' 或 '):'（这台琴上没有这个音）';
@@ -598,7 +625,7 @@ const songNotes=i=>SONGS[i].tab.split(/\s+/).map(parseTok).filter(Boolean);
 let playTimers=[],follow=null;
 function stopAll(){playTimers.forEach(clearTimeout);playTimers=[];
   document.querySelectorAll('.tab span.cur,.tab span.ok').forEach(x=>x.classList.remove('cur','ok'));
-  if(follow){micListeners.delete(follow.fn);follow=null;stopMic();$('#followInfo').textContent=''}
+  if(follow){micListeners.delete(follow.fn);follow=null;micBar(null);stopMic();$('#followInfo').textContent=''}
   document.querySelectorAll('[data-a=play]').forEach(b=>b.textContent='▶ 示范');
   document.querySelectorAll('[data-a=follow]').forEach(b=>b.textContent='🎤 跟练');}
 $('#songSpeed').oninput=e=>$('#songSpeedV').textContent=e.target.value+'%';
@@ -616,18 +643,30 @@ $('#songList').onclick=async e=>{
   if(b.dataset.a==='follow'){
     const was=b.textContent.startsWith('■');stopAll();if(was)return;
     if(!await startMic())return;b.textContent='■ 结束跟练';
-    const notes=songNotes(i);let k=0,hold=0,needGap=false,lastNote=-1;const t0=Date.now();
-    const show=()=>{el.querySelectorAll('.tab span.cur').forEach(x=>x.classList.remove('cur'));chip(k)?.classList.add('cur');
-      $('#followInfo').textContent=`跟练《${s.n}》：第 ${k+1}/${notes.length} 个音 → 请吹 ${notes[k].t.replace(/~/g,'')}（${noteName(notes[k].midi)}）`};
-    show();
+    const notes=songNotes(i);let k=0,holdT=0,needGap=false,peak=0,heard='—',lastHeardT=0;const t0=Date.now();
+    // 同一个音名、相差不超过一个八度都算对（避免八度误判导致卡住）
+    const same=(m,t)=>((m-t)%12+12)%12===0&&Math.abs(m-t)<=12;
+    const show=()=>{el.querySelectorAll('.tab span.cur').forEach(x=>x.classList.remove('cur'));const c=chip(k);c?.classList.add('cur');
+      c?.scrollIntoView({block:'center',behavior:'smooth'})};
+    const bar=()=>{const tgt=notes[k];
+      const quiet=Date.now()-t0>4000&&!lastHeardT;
+      micBar(`<div><b>《${esc(s.n)}》</b> ${k+1}/${notes.length} · 请吹 <span class="big ${tgt.draw?'d':'b'}">${tgt.t.replace(/~/g,'')}</span> ${noteName(tgt.midi)}</div>
+        <div class="small">听到：<b>${heard}</b> ${levelHtml()} ${needGap?'<span class="dim">（同一个音，请断开再吹一次）</span>':''}</div>
+        ${quiet?'<div class="small" style="color:var(--draw)">还没听到声音：检查是否允许了麦克风、音量条是否会动；靠近手机吹。</div>':''}`)};
+    show();bar();
     follow={fn:f=>{
-      if(f<0){hold=0;needGap=false;return}
-      const m=Math.round(f2midi(f));
-      if(needGap&&m===lastNote)return; needGap=false;
-      if(m===notes[k].midi){if(++hold>=5){chip(k)?.classList.add('ok');lastNote=m;k++;hold=0;
+      const now=performance.now();
+      if(f<0){holdT=0;if(micLevel<peak*0.5)needGap=false;heard='—';bar();return}
+      const m=Math.round(f2midi(f)),cents=Math.round((f2midi(f)-m)*100);lastHeardT=Date.now();
+      heard=`${noteName(m)}${midiToTabs[m]?'（'+midiToTabs[m][0]+'）':''} ${cents>0?'+':''}${cents}`;
+      if(needGap){if(micLevel<peak*0.5||!same(m,notes[k].midi))needGap=false;else{bar();return}}
+      if(same(m,notes[k].midi)){peak=Math.max(peak,micLevel);
+        if(!holdT)holdT=now;
+        if(now-holdT>=120){chip(k)?.classList.add('ok');const prev=notes[k].midi;k++;holdT=0;
           if(k>=notes.length){const sec=Math.round((Date.now()-t0)/1000);stopAll();toast(`《${s.n}》完成！用时 ${sec} 秒 🎉`);return}
-          needGap=notes[k].midi===m;show();}}
-      else hold=0;
+          needGap=same(prev,notes[k].midi);if(!needGap)peak=0;show();}}
+      else{holdT=0;peak=0}
+      bar();
     }};
     micListeners.add(follow.fn);
   }
