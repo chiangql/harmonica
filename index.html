@@ -71,7 +71,13 @@ textarea{width:100%;min-height:60px}
 .tab span.bar{min-width:0;padding:0 2px;color:var(--dim);background:none}
 .tab span.cur{outline:3px solid var(--acc);transform:scale(1.12)}
 .tab span.ok{opacity:.4}
-.song{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.song{border-top:1px solid var(--line);padding-top:10px;margin-top:10px;transition:background .3s}
+.song.flash{background:#2a2219}
+.badge.warn{background:#3a1f22;color:var(--draw)}
+.msong{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;margin:8px 0}
+.msong .mbar{grid-column:1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.msong .mbar i{display:block;height:100%;background:var(--ok)}
+.msong button{grid-column:2;grid-row:1/3;padding:4px 10px;font-size:13px}
 .song:first-of-type{border:0;margin:0;padding:0}
 .tuner{text-align:center}
 .tuner .note{font:700 64px/1 ui-monospace,Consolas,monospace}
@@ -127,6 +133,8 @@ main{padding-bottom:140px}
     <div class="card">
       <h2>今日任务</h2>
       <div class="tasks" id="tdTasks"></div>
+      <h3>本周曲目 · 掌握度</h3>
+      <div id="tdSongs" class="small"></div>
     </div>
     <div class="card">
       <h2>练习计时</h2>
@@ -190,7 +198,7 @@ main{padding-bottom:140px}
 <section id="songs">
   <div class="card">
     <h2>曲谱 & 练习</h2>
-    <p class="dim small"><b style="color:var(--blow)">蓝色 = 吹</b>（数字），<b style="color:var(--draw)">红色 = 吸</b>（负号），<code>'</code> = 压低一个半音。点「▶ 示范」听旋律；点「🎤 跟练」后对着麦克风吹，吹对了会自动跳到下一个音。跟练的时间会计入今日练习时长，完整跟完一首会自动算今日打卡。</p>
+    <p class="dim small"><b style="color:var(--blow)">蓝色 = 吹</b>（数字），<b style="color:var(--draw)">红色 = 吸</b>（负号），<code>'</code> = 压低一个半音。点「▶ 示范」听旋律；点「🎤 跟练」后对着麦克风吹，吹对了会自动跳到下一个音。每次跟练会按完成度（跳过的音不算）和流畅度打分，算出这首的掌握度；本周曲目都掌握了，课程会自动升到下一周。跟练时间计入今日练习时长，完整跟完一首自动打卡。</p>
     <div class="row"><span class="small dim">示范速度</span><input type="range" id="songSpeed" min="50" max="150" value="100"><span id="songSpeedV" class="small">100%</span></div>
     <div id="followInfo" class="small" style="margin-top:6px;color:var(--acc)"></div>
   </div>
@@ -414,7 +422,26 @@ const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 save();
 const logOf=d=>S.logs[d]||(S.logs[d]={tasks:[],secs:0,min:0,note:'',mood:'',checked:false});
 function dayIdx(){return Math.max(0,Math.round((parseD(TODAY())-parseD(S.start))/864e5))}
-function curWeek(){return Math.min(WEEKS.length,Math.floor(dayIdx()/7)+1)}
+// 课程进度：不再按日历自动走，而是按曲子掌握度升级（老数据第一次打开时沿用原来按日期算出的周）
+if(!S.week){S.week=Math.min(WEEKS.length,Math.floor(dayIdx()/7)+1);S.weekFrom=TODAY()}
+S.runs=S.runs||{};save();
+function curWeek(){return Math.min(WEEKS.length,Math.max(1,S.week))}
+// ---- 掌握度 ----
+// 每次跟练得分 = 完成度（吹对的音 / 总音数，跳过的不算）×（0.6 + 0.4 × 流畅度）
+// 掌握度 = 最近 3 次跟练得分的平均；「已掌握」= 掌握度 ≥ 80 且至少完整跟完过 2 次（或手动标记已学会）
+const MASTER=80;
+function mastery(n){const r=(S.runs[n]||[]).slice(-3);if(!r.length)return null;return Math.round(r.reduce((a,x)=>a+x.sc,0)/r.length)}
+function isMastered(n){if(S.learned[n])return true;const m=mastery(n);return m!==null&&m>=MASTER&&(S.runs[n]||[]).filter(x=>x.full).length>=2}
+function mLabel(n){if(S.learned[n])return['已学会','ok'];const m=mastery(n);if(m===null)return['未练','']; return isMastered(n)?[`已掌握 ${m}%`,'ok']:m>=60?[`熟悉中 ${m}%`,'']:[`需加强 ${m}%`,'warn']}
+const weekSongs=w=>SONGS.filter(x=>x.lv===`第${w}周`);
+function weekDays(){return Object.keys(S.logs).filter(d=>S.logs[d].checked&&d>=(S.weekFrom||'')).length}
+function weekDone(w){const ss=weekSongs(w);return ss.length?ss.every(x=>isMastered(x.n)):weekDays()>=5}
+function checkAdvance(){let up=0;while(S.week<WEEKS.length&&weekDone(S.week)){S.week++;S.weekFrom=TODAY();up++}
+  if(up){save();setTimeout(()=>toast(`🎉 升级！解锁第 ${S.week} 周：${WEEKS[S.week-1].t}`),2400)}return up}
+// 需要复习的曲子：以前周的曲子掌握度掉到 70 以下，或者超过 14 天没跟练
+function reviewSongs(){const cw=curWeek(),now=Date.now();
+  return SONGS.filter(x=>{const w=parseInt(x.lv.replace(/\D/g,''));if(!(w<cw)||S.learned[x.n])return false;const r=S.runs[x.n];if(!r||!r.length)return false;
+    const m=mastery(x.n);return m<70||now-r[r.length-1].t>14*864e5}).sort((a,b)=>mastery(a.n)-mastery(b.n)).slice(0,2)}
 
 const $=s=>document.querySelector(s);
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)}
@@ -438,10 +465,19 @@ function renderToday(){
   $('#tdNote').value=L.note; $('#tdMood').value=L.mood;
   $('#tdMin').value=L.min||''; $('#tmrGoal').textContent=`每日目标 ${S.goal} 分钟`;
   $('#checkin').textContent=L.checked?'更新今日记录':'✅ 今日打卡';
+  const ws=weekSongs(w),rv=reviewSongs();
+  const item=(x,pre)=>{const [lb,c]=mLabel(x.n),m=mastery(x.n)||0;return `<div class="msong"><div>${pre||''}<b>${esc(x.n)}</b> <span class="badge ${c}">${lb}</span></div>
+    <div class="mbar"><i style="width:${S.learned[x.n]?100:m}%"></i></div><button class="btn ghost" data-go="${esc(x.n)}">🎤 去跟练</button></div>`};
+  $('#tdSongs').innerHTML=(ws.length?ws.map(x=>item(x)).join('')+`<div class="dim">本周 ${ws.filter(x=>isMastered(x.n)).length}/${ws.length} 首已掌握。全部掌握（掌握度 ≥ ${MASTER}% 且完整跟完 2 次）就自动进入下一周。</div>`
+    :`<div class="dim">这周没有曲目，以基本功为主：打卡满 5 天自动进入下一周（已 ${Math.min(5,weekDays())}/5 天）。</div>`)
+    +(rv.length?`<h3 style="margin-top:10px">该复习了</h3>`+rv.map(x=>item(x,'🔁 ')).join(''):'');
   drawTimer();
 }
 $('#tdTasks').onchange=e=>{const i=+e.target.dataset.i,L=logOf(TODAY());
   L.tasks=e.target.checked?[...new Set([...L.tasks,i])]:L.tasks.filter(x=>x!==i);save();renderToday();};
+$('#tdSongs').onclick=e=>{const b=e.target.closest('[data-go]');if(!b)return;const i=SONGS.findIndex(x=>x.n===b.dataset.go);
+  document.querySelector('#nav button[data-t=songs]').click();const el=document.querySelector(`.song[data-s="${i}"]`);el?.scrollIntoView({block:'center',behavior:'smooth'});
+  el?.classList.add('flash');setTimeout(()=>el?.classList.remove('flash'),1500)};
 $('#tdNote').oninput=e=>{logOf(TODAY()).note=e.target.value;save()};
 $('#tdMood').onchange=e=>{logOf(TODAY()).mood=e.target.value;save()};
 $('#tdMin').oninput=e=>{logOf(TODAY()).min=Math.max(0,+e.target.value||0);save()};
@@ -462,7 +498,7 @@ window.addEventListener('beforeunload',()=>{if(tRun){logOf(TODAY()).secs=secsNow
 $('#checkin').onclick=()=>{
   syncMin(); const L=logOf(TODAY());
   if(!L.min){const v=prompt('今天练了多少分钟？',S.goal);if(v===null)return;L.min=Math.max(1,+v||S.goal)}
-  const first=!L.checked; L.checked=true; save(); renderToday();
+  const first=!L.checked; L.checked=true; save(); if(checkAdvance())renderPlan(); renderToday();
   const st=streaks();
   toast(first?`打卡成功！已连续 ${st.cur} 天 🔥`:'记录已更新');
 };
@@ -501,11 +537,12 @@ function renderPlan(){
   $('#weeks').innerHTML=WEEKS.map((w,i)=>`<div class="week ${i+1===cw?'cur':i+1<cw?'past':''}" data-w="${i+1}">
     <b>第 ${i+1} 周 · ${esc(w.t)}</b> ${i+1===cw?'<span class="badge">当前</span>':i+1<cw?'<span class="badge ok">已过</span>':''}
     <div class="small dim">目标：${esc(w.g)}</div>
+    ${weekSongs(i+1).length?`<div class="small">曲目：${weekSongs(i+1).map(x=>{const [lb,c]=mLabel(x.n);return `${esc(x.n)} <span class="badge ${c}">${lb}</span>`}).join('　')}</div>`:''}
     ${i+1===cw?`<ul class="small">${w.k.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`:''}</div>`).join('');
 }
 $('#weeks').onclick=e=>{const el=e.target.closest('.week');if(!el)return;const w=+el.dataset.w;
   if(w===curWeek())return; if(!confirm(`把第 ${w} 周设为当前周？`))return;
-  const d=new Date();d.setDate(d.getDate()-(w-1)*7);S.start=ymd(d);save();renderPlan();renderToday();toast(`已切换到第 ${w} 周`)};
+  S.week=w;S.weekFrom=TODAY();save();renderPlan();renderToday();toast(`已切换到第 ${w} 周`)};
 
 // ============== 音频 ==============
 let AC=null;const ac=()=>{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC};
@@ -626,7 +663,7 @@ function renderSongs(){
     const chips=toks.map(t=>{if(t==='|')return '<span class="bar">|</span>';const p=parseTok(t);if(!p)return '';
       return `<span class="${p.draw?'d':'b'}" data-k="${k++}" title="${noteName(p.midi)}">${t.replace(/~/g,'')}${'·'.repeat(p.beats-1)}</span>`}).join('');
     return `<div class="song" data-s="${i}">
-      <div class="row" style="justify-content:space-between"><div><b>${esc(s.n)}</b> <span class="badge">${s.lv}</span> ${S.learned[s.n]?'<span class="badge ok">已学会</span>':''}</div>
+      <div class="row" style="justify-content:space-between"><div><b>${esc(s.n)}</b> <span class="badge">${s.lv}</span> ${(([lb,c])=>`<span class="badge ${c}">${lb}</span>`)(mLabel(s.n))}</div>
       <div class="row"><button class="btn ghost" data-a="play">▶ 示范</button><button class="btn ghost" data-a="follow">🎤 跟练</button><button class="btn ghost" data-a="learn">${S.learned[s.n]?'取消已学会':'标记已学会'}</button></div></div>
       <div class="tab">${chips}</div></div>`}).join('');
 }
@@ -643,18 +680,23 @@ function creditFollow(fw,done){
   save();renderToday();renderLog();
   return first;
 }
+// 记一次跟练成绩；中途结束的也记（完成度低分数就低），太短（不到 3 个音）的不记
+function recordRun(fw,full){if(fw.recorded)return null;fw.recorded=true;if(!full&&fw.reached<3)return null;
+  const acc=fw.hits/fw.total,flu=fw.hits?fw.fluent/fw.hits:0,sc=Math.round(100*acc*(0.6+0.4*flu));
+  const r=S.runs[fw.name]=S.runs[fw.name]||[];r.push({t:Date.now(),sc,full:!!full&&acc>=.9});if(r.length>10)r.shift();save();
+  return {sc,acc,flu}}
 const songNotes=i=>SONGS[i].tab.split(/\s+/).map(parseTok).filter(Boolean);
 let playTimers=[],follow=null;
 function stopAll(){playTimers.forEach(clearTimeout);playTimers=[];
   document.querySelectorAll('.tab span.cur,.tab span.ok').forEach(x=>x.classList.remove('cur','ok'));
-  if(follow){micListeners.delete(follow.fn);creditFollow(follow,false);follow=null;micBar(null);stopMic();$('#followInfo').textContent=''}
+  if(follow){micListeners.delete(follow.fn);creditFollow(follow,false);if(!follow.recorded&&recordRun(follow,false)){renderSongs();renderToday()}follow=null;micBar(null);stopMic();$('#followInfo').textContent=''}
   document.querySelectorAll('[data-a=play]').forEach(b=>b.textContent='▶ 示范');
   document.querySelectorAll('[data-a=follow]').forEach(b=>b.textContent='🎤 跟练');}
 $('#songSpeed').oninput=e=>$('#songSpeedV').textContent=e.target.value+'%';
 $('#songList').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;const el=b.closest('.song'),i=+el.dataset.s,s=SONGS[i];
   const chip=k=>el.querySelector(`.tab span[data-k="${k}"]`);
-  if(b.dataset.a==='learn'){S.learned[s.n]=!S.learned[s.n];save();stopAll();renderSongs();return}
+  if(b.dataset.a==='learn'){S.learned[s.n]=!S.learned[s.n];save();stopAll();checkAdvance();renderSongs();renderToday();renderPlan();return}
   if(b.dataset.a==='play'){
     const was=b.textContent.startsWith('■');stopAll();if(was)return;b.textContent='■ 停止';
     const beat=60/(s.bpm*$('#songSpeed').value/100);let t=0;ac();
@@ -665,7 +707,7 @@ $('#songList').onclick=async e=>{
   if(b.dataset.a==='follow'){
     const was=b.textContent.startsWith('■');stopAll();if(was)return;
     if(!await startMic())return;b.textContent='■ 结束跟练';
-    const notes=songNotes(i);let k=0,score=0,needGap=false,noteLvl=0,heard='—',lastHeardT=0,lastT=performance.now(),lastBar=0;const t0=Date.now();
+    const notes=songNotes(i);let hits=0,fluent=0,noteT=Date.now();const beatSec=60/s.bpm;let k=0,score=0,needGap=false,noteLvl=0,heard='—',lastHeardT=0,lastT=performance.now(),lastBar=0;const t0=Date.now();
     // 和目标音的距离（半音，按音名算，高低一个八度也算对）
     const dist=(mf,t)=>{if(Math.abs(mf-t)>12.6)return 99;const r=((mf-t)%12+12)%12;return Math.min(r,12-r)};
     const show=()=>{el.querySelectorAll('.tab span.cur').forEach(x=>x.classList.remove('cur'));const c=chip(k);c?.classList.add('cur');
@@ -675,12 +717,15 @@ $('#songList').onclick=async e=>{
       micBar(`<div><b>《${esc(s.n)}》</b> ${k+1}/${notes.length} · 请吹 <span class="big ${tgt.draw?'d':'b'}">${tgt.t.replace(/~/g,'')}</span> ${noteName(tgt.midi)}</div>
         <div class="small">听到：<b>${heard}</b> ${levelHtml()} ${needGap?'<span style="color:var(--acc)">同一个音：用舌头「吐」一下或停顿一下再吹</span>':''}</div>
         ${quiet?'<div class="small" style="color:var(--draw)">还没听到声音：检查是否允许了麦克风、音量条是否会动；靠近手机吹。</div>':''}`,true)};
-    const advance=()=>{chip(k)?.classList.add('ok');const prev=notes[k].midi;k++;score=0;
-      if(k>=notes.length){const sec=Math.round((Date.now()-t0)/1000);const first=creditFollow(follow,true);follow.credited=true;stopAll();
-        toast(`《${s.n}》完成！用时 ${sec} 秒 🎉`+(first?` 已自动打卡，连续 ${streaks().cur} 天 🔥`:''));return}
+    const advance=(skipped)=>{if(!skipped){hits++;if((Date.now()-noteT)/1000<=Math.max(1.2,2.5*notes[k].beats*beatSec))fluent++}
+      follow.hits=hits;follow.fluent=fluent;follow.reached=k+1;noteT=Date.now();
+      chip(k)?.classList.add('ok');const prev=notes[k].midi;k++;score=0;
+      if(k>=notes.length){const first=creditFollow(follow,true);follow.credited=true;const res=recordRun(follow,true);stopAll();
+        toast(`《${s.n}》完成！本次 ${res.sc} 分，掌握度 ${mastery(s.n)}%`+(first?` · 已自动打卡，连续 ${streaks().cur} 天 🔥`:''));
+        if(checkAdvance())renderPlan();renderSongs();renderToday();return}
       needGap=prev===notes[k].midi;show();bar(true)};
     show();bar(true);
-    follow={skip:advance,t0,name:s.n,fn:f=>{
+    follow={skip:()=>advance(true),t0,name:s.n,total:notes.length,hits:0,fluent:0,reached:0,fn:f=>{
       const now=performance.now(),dt=Math.min(50,now-lastT);lastT=now;
       // 换气 / 吐音造成的短暂断开：最近某 5ms 的音量明显低于这个音的正常音量
       if(needGap&&(micLevel<0.003||micMin<noteLvl*0.5)){needGap=false;score=0}
