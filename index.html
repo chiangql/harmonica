@@ -190,7 +190,7 @@ main{padding-bottom:140px}
 <section id="songs">
   <div class="card">
     <h2>曲谱 & 练习</h2>
-    <p class="dim small"><b style="color:var(--blow)">蓝色 = 吹</b>（数字），<b style="color:var(--draw)">红色 = 吸</b>（负号），<code>'</code> = 压低一个半音。点「▶ 示范」听旋律；点「🎤 跟练」后对着麦克风吹，吹对了会自动跳到下一个音。</p>
+    <p class="dim small"><b style="color:var(--blow)">蓝色 = 吹</b>（数字），<b style="color:var(--draw)">红色 = 吸</b>（负号），<code>'</code> = 压低一个半音。点「▶ 示范」听旋律；点「🎤 跟练」后对着麦克风吹，吹对了会自动跳到下一个音。跟练的时间会计入今日练习时长，完整跟完一首会自动算今日打卡。</p>
     <div class="row"><span class="small dim">示范速度</span><input type="range" id="songSpeed" min="50" max="150" value="100"><span id="songSpeedV" class="small">100%</span></div>
     <div id="followInfo" class="small" style="margin-top:6px;color:var(--acc)"></div>
   </div>
@@ -488,7 +488,7 @@ function renderLog(){
   $('#heat').innerHTML=h;
   const ds=Object.keys(S.logs).filter(d=>S.logs[d].checked||S.logs[d].note).sort().reverse().slice(0,60);
   $('#diary').innerHTML=ds.length?ds.map(d=>{const L=S.logs[d];
-    return `<div style="border-bottom:1px dashed var(--line);padding:6px 0"><b>${d}</b> <span class="dim small">${L.checked?'✓ '+(L.min||0)+' 分钟':'未打卡'} · 完成任务 ${L.tasks.length} 项 ${esc(L.mood||'')}</span>${L.note?`<div class="small">${esc(L.note)}</div>`:''}</div>`}).join(''):'<p class="dim">还没有记录，去「今日」开始第一天吧。</p>';
+    return `<div style="border-bottom:1px dashed var(--line);padding:6px 0"><b>${d}</b> <span class="dim small">${L.checked?'✓ '+(L.min||0)+' 分钟':'未打卡'} · 完成任务 ${L.tasks.length} 项 ${esc(L.mood||'')}${L.songs&&Object.keys(L.songs).length?' · 跟练：'+Object.entries(L.songs).map(([n,c])=>esc(n)+(c>1?'×'+c:'')).join('、'):''}</span>${L.note?`<div class="small">${esc(L.note)}</div>`:''}</div>`}).join(''):'<p class="dim">还没有记录，去「今日」开始第一天吧。</p>';
   $('#goalIn').value=S.goal;
 }
 $('#goalIn').onchange=e=>{S.goal=Math.max(5,+e.target.value||20);save();renderLog();renderToday()};
@@ -630,11 +630,24 @@ function renderSongs(){
       <div class="row"><button class="btn ghost" data-a="play">▶ 示范</button><button class="btn ghost" data-a="follow">🎤 跟练</button><button class="btn ghost" data-a="learn">${S.learned[s.n]?'取消已学会':'标记已学会'}</button></div></div>
       <div class="tab">${chips}</div></div>`}).join('');
 }
+// 跟练算练习：跟练的时间计入今日练习时长；完整跟完一首自动算今日打卡
+function creditFollow(fw,done){
+  if(fw.credited)return false;fw.credited=true;
+  const sec=(Date.now()-fw.t0)/1000;if(sec<5&&!done)return false;
+  const L=logOf(TODAY());L.songs=L.songs||{};
+  if(!tRun)L.secs+=Math.min(sec,1800);   // 计时器没在跑才加，避免重复计时；单次最多算 30 分钟
+  if(done)L.songs[fw.name]=(L.songs[fw.name]||0)+1;
+  syncMin();
+  let first=false;
+  if(done&&!L.checked){L.min=Math.max(1,L.min||0);L.checked=true;first=true}
+  save();renderToday();renderLog();
+  return first;
+}
 const songNotes=i=>SONGS[i].tab.split(/\s+/).map(parseTok).filter(Boolean);
 let playTimers=[],follow=null;
 function stopAll(){playTimers.forEach(clearTimeout);playTimers=[];
   document.querySelectorAll('.tab span.cur,.tab span.ok').forEach(x=>x.classList.remove('cur','ok'));
-  if(follow){micListeners.delete(follow.fn);follow=null;micBar(null);stopMic();$('#followInfo').textContent=''}
+  if(follow){micListeners.delete(follow.fn);creditFollow(follow,false);follow=null;micBar(null);stopMic();$('#followInfo').textContent=''}
   document.querySelectorAll('[data-a=play]').forEach(b=>b.textContent='▶ 示范');
   document.querySelectorAll('[data-a=follow]').forEach(b=>b.textContent='🎤 跟练');}
 $('#songSpeed').oninput=e=>$('#songSpeedV').textContent=e.target.value+'%';
@@ -663,10 +676,11 @@ $('#songList').onclick=async e=>{
         <div class="small">听到：<b>${heard}</b> ${levelHtml()} ${needGap?'<span style="color:var(--acc)">同一个音：用舌头「吐」一下或停顿一下再吹</span>':''}</div>
         ${quiet?'<div class="small" style="color:var(--draw)">还没听到声音：检查是否允许了麦克风、音量条是否会动；靠近手机吹。</div>':''}`,true)};
     const advance=()=>{chip(k)?.classList.add('ok');const prev=notes[k].midi;k++;score=0;
-      if(k>=notes.length){const sec=Math.round((Date.now()-t0)/1000);stopAll();toast(`《${s.n}》完成！用时 ${sec} 秒 🎉`);return}
+      if(k>=notes.length){const sec=Math.round((Date.now()-t0)/1000);const first=creditFollow(follow,true);follow.credited=true;stopAll();
+        toast(`《${s.n}》完成！用时 ${sec} 秒 🎉`+(first?` 已自动打卡，连续 ${streaks().cur} 天 🔥`:''));return}
       needGap=prev===notes[k].midi;show();bar(true)};
     show();bar(true);
-    follow={skip:advance,fn:f=>{
+    follow={skip:advance,t0,name:s.n,fn:f=>{
       const now=performance.now(),dt=Math.min(50,now-lastT);lastT=now;
       // 换气 / 吐音造成的短暂断开：最近某 5ms 的音量明显低于这个音的正常音量
       if(needGap&&(micLevel<0.003||micMin<noteLvl*0.5)){needGap=false;score=0}
